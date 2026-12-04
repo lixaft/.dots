@@ -21,6 +21,7 @@
         streampager = {
           show-ruler = false;
         };
+        merge-editor = "vimdiff";
       };
 
       templates = {
