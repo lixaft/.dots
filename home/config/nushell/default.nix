@@ -17,6 +17,7 @@ in {
       fg = "job unfreeze";
     };
 
+    loadSessionVariables = false;
     # I don't really know why, but they don't seem to be added automatically.
     environmentVariables = config.home.sessionVariables;
 
