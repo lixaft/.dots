@@ -7,8 +7,8 @@
     enable = true;
     settings = {
       user = {
-        name = "Fabien Taxil";
-        email = "me@lixaft.dev";
+        name = "ftaxil";
+        email = "ftaxil@stimstudio.com";
       };
 
       aliases = {
