@@ -1,63 +1,76 @@
-#!/usr/bin/env bash
+#!/usr/bin/env nu
+# Open, or switch to, a tmux session for a directory or a file.
+#
+# Without argument, pick a repository with fzf. Project directories (under
+# ~/dev and ~/.dots) get code, shell and ai windows; anything else gets a
+# single window, with the editor for a file.
 
-function filter_dirs() {
-    for each in $(cat "/dev/stdin"); do
-        if [[ -e "$each/.git" || -e "$each/HEAD" || -e "$each/.jj" ]]; then
-            printf "%s\n" "$each"
-        fi
-    done
+const ROOTS = ["~" "~/dev" "~/dev/stim"]
+const MARKERS = [".git" "HEAD" ".jj"]
+
+# Repositories (normal, bare or jj) directly inside the roots.
+def repos []: nothing -> list<string> {
+  $ROOTS
+  | path expand
+  | where ($it | path exists)
+  | each {|root| ls --all --full-paths $root | where type == dir | get name }
+  | flatten
+  | where {|dir| $MARKERS | any {|m| $dir | path join $m | path exists } }
 }
 
-function build_name() {
-    base="$(basename "$1")"
-    name="$(echo $base | sed "s/^\.*\(.*\)/\1/" | tr "." "_")"
-    printf "%s" $name
+# Session name: basename without leading dots, other dots replaced by "_".
+def session-name [path: string]: nothing -> string {
+  $path | path basename | str replace --regex '^\.*' '' | str replace --all "." "_"
 }
 
-# No input.
-if [ -z "$1" ]; then
-    dir="$(find "$HOME" "$HOME/dev" "$HOME/dev/stim" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | filter_dirs | fzf)"
-    if [[ $? -ne 0 ]]; then
-        exit 1
-    fi
-    name="$(build_name "$dir")"
-    cmd=""
+def is-project [dir: string]: nothing -> bool {
+  let home = $env.HOME
+  ($dir | str starts-with $"($home)/dev/") or $dir == ($home | path join .dots)
+}
 
-# Input is a directory.
-elif [ -d "$1" ]; then
-    dir="$1"
-    name="$(build_name "$1")"
-    cmd=""
+def main [target?: string] {
+  let editor = $env.EDITOR? | default "vi"
 
-# Input is a file.
-else
-    dir="$(dirname "$1")"
-    name="$(build_name "${1%.*}")"
-    cmd="$EDITOR $(basename "$1")"
-fi
+  # Work out the directory, session name and file to edit (if any).
+  let session = if $target == null {
+    let dir = try { repos | str join "\n" | fzf | str trim } catch { exit 1 }
+    if ($dir | is-empty) { exit 1 }
+    {dir: $dir, name: (session-name $dir), file: null}
+  } else {
+    let target = $target | path expand
+    if ($target | path type) == dir {
+      {dir: $target, name: (session-name $target), file: null}
+    } else {
+      let parts = $target | path parse
+      {dir: $parts.parent, name: (session-name $parts.stem), file: ($target | path basename)}
+    }
+  }
+  let name = $session.name
+  let dir = $session.dir
 
-# Create the session if needed.
-if ! tmux has-session -t="$name" 2>"/dev/null"; then
-    abs="$(realpath "$dir")"
-    if [[ -z "$cmd" && ("$abs" == "$HOME/dev/"* || "$abs" == "$HOME/.dots") ]]; then
-        # Project directory: code, shell and ai windows. Commands are sent as
-        # keys so quitting the editor or claude drops back to a shell instead
-        # of closing the window.
-        tmux new-session -d -s "$name" -n "code" -c "$dir"
-        tmux send-keys -t "=$name:code" "$EDITOR ." Enter
-        tmux new-window -d -t "=$name:" -n "shell" -c "$dir"
-        tmux new-window -d -t "=$name:" -n "ai" -c "$dir"
-        tmux send-keys -t "=$name:ai" "claude" Enter
-        tmux select-window -t "=$name:code"
-    else
-        # Anything else: a single window (with the editor for a file).
-        tmux new-session -d -s "$name" -c "$dir" -- $cmd
-    fi
-fi
+  # Create the session if needed.
+  let exists = (tmux has-session $"-t=($name)" | complete | get exit_code) == 0
+  if not $exists {
+    if $session.file == null and (is-project $dir) {
+      # Commands are sent as keys so quitting the editor or claude drops back
+      # to a shell instead of closing the window.
+      tmux new-session -d -s $name -n code -c $dir
+      tmux send-keys -t $"=($name):code" $"($editor) ." Enter
+      tmux new-window -d -t $"=($name):" -n shell -c $dir
+      tmux new-window -d -t $"=($name):" -n ai -c $dir
+      tmux send-keys -t $"=($name):ai" claude Enter
+      tmux select-window -t $"=($name):code"
+    } else if $session.file != null {
+      tmux new-session -d -s $name -c $dir -- $editor $session.file
+    } else {
+      tmux new-session -d -s $name -c $dir
+    }
+  }
 
-# Attach the session.
-if [ -z "$TMUX" ]; then
-    tmux attach-session -t "$name"
-else
-    tmux switch-client -t "$name"
-fi
+  # Attach the session.
+  if ($env.TMUX? | is-empty) {
+    tmux attach-session -t $name
+  } else {
+    tmux switch-client -t $name
+  }
+}
