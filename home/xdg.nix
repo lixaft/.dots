@@ -1,11 +1,15 @@
 {
   config,
+  flakeLib,
   lib,
   pkgs,
   ...
 }: {
   xdg = {
     enable = true;
+
+    # Theme colors for scripts that can't get them from nix (e.g. bin/).
+    configFile."flake/colors.json".text = builtins.toJSON flakeLib.colors;
 
     userDirs = {
       enable = true;
