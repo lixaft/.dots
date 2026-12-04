@@ -38,7 +38,21 @@ fi
 
 # Create the session if needed.
 if ! tmux has-session -t="$name" 2>"/dev/null"; then
-    tmux new-session -d -s "$name" -c "$dir" -- $cmd
+    abs="$(realpath "$dir")"
+    if [[ -z "$cmd" && ("$abs" == "$HOME/dev/"* || "$abs" == "$HOME/.dots") ]]; then
+        # Project directory: code, shell and ai windows. Commands are sent as
+        # keys so quitting the editor or claude drops back to a shell instead
+        # of closing the window.
+        tmux new-session -d -s "$name" -n "code" -c "$dir"
+        tmux send-keys -t "=$name:code" "$EDITOR ." Enter
+        tmux new-window -d -t "=$name:" -n "shell" -c "$dir"
+        tmux new-window -d -t "=$name:" -n "ai" -c "$dir"
+        tmux send-keys -t "=$name:ai" "claude" Enter
+        tmux select-window -t "=$name:code"
+    else
+        # Anything else: a single window (with the editor for a file).
+        tmux new-session -d -s "$name" -c "$dir" -- $cmd
+    fi
 fi
 
 # Attach the session.
