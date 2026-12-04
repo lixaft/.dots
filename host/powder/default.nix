@@ -10,7 +10,6 @@
 
   wsl = {
     enable = true;
-    startMenuLaunchers = true;
     defaultUser = flakeConfig.user;
     wslConf = {
       automount.root = "/mnt";

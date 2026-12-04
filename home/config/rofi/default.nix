@@ -6,7 +6,7 @@
   programs.rofi = {
     enable = true;
 
-    extraConfig = {
+    settings = {
       modi = "drun";
       show-icons = true;
     };
