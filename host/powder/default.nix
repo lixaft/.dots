@@ -44,7 +44,10 @@
       device = "C:";
       fsType = "drvfs";
     };
-    "/y" = stim_mount "stim-projects$";
+    "/y" = {
+      device = "Y:";
+      fsType = "drvfs";
+    };
     "/n" = {
       device = "N:";
       fsType = "drvfs";
