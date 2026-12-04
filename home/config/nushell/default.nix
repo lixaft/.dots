@@ -8,7 +8,28 @@
   c = flakeLib.colors;
 
   zoxide_file = "${config.xdg.cacheHome}/zoxide_init.nu";
+
+  # Native completions (`extern` definitions) generated from carapace's specs,
+  # see `help generate completions`. Arguments they don't cover still go to the
+  # carapace external completer.
+  completionCommands = ["git" "jj" "nix" "tmux"];
+  generatedCompletions =
+    pkgs.runCommand "nushell-generated-completions" {
+      nativeBuildInputs = [config.programs.nushell.package pkgs.carapace];
+    } ''
+      export HOME=$TMPDIR
+      mkdir $out
+      ${lib.concatMapStrings (cmd: ''
+          nu -n -c "generate completions ${cmd} --source carapace" > $out/${cmd}-completions.nu
+        '')
+        completionCommands}
+    '';
 in {
+  xdg.configFile."nushell/autoload" = {
+    source = generatedCompletions;
+    recursive = true;
+  };
+
   programs.nushell = {
     enable = true;
 
@@ -92,49 +113,6 @@ in {
             selected_cell: { bg: "${c.ui.selection}" }
           }
 
-          keybindings: [
-            {
-              name: tmux_sessionizer
-              modifier: CONTROL
-              keycode: Char_s
-              mode: emacs
-              event: {
-                send: executehostcommand,
-                cmd: "${../../bin/tmux-sessionizer}"
-              }
-            }
-            {
-              name: tmux_sessionizer_home
-              modifier: CONTROL
-              keycode: Char_h
-              mode: emacs
-              event: {
-                send: executehostcommand,
-                cmd: "${../../bin/tmux-sessionizer} ${config.home.homeDirectory}"
-              }
-            }
-            {
-              name: tmux_sessionizer_tmp
-              modifier: CONTROL
-              keycode: Char_t
-              mode: emacs
-              event: {
-                send: executehostcommand,
-                cmd: "${../../bin/tmux-sessionizer} /tmp"
-              }
-            }
-            {
-              name: tmux_sessionizer_todo
-              modifier: CONTROL
-              keycode: Char_g
-              mode: emacs
-              event: {
-                send: executehostcommand,
-                cmd: "${../../bin/tmux-sessionizer} ${config.home.homeDirectory}/todo.md"
-              }
-            }
-          ]
-
           color_config: {
             header: { fg: "${c.lavender}", attr: b },
             row_index: { fg: "${c.ui.dim}" },
@@ -164,6 +142,61 @@ in {
             shape_variable: { fg: "${c.fg}" },
           }
         }
+
+        # Carapace external completer. Set here so carapace's own integration
+        # keeps it: for commands with a generated extern, nushell passes the
+        # subcommand as one word ("jj log"), which carapace's doesn't split.
+        $env.config.completions.external.completer = {|place|
+          let words = ($place.command | first | split row " ") ++ ($place.command | skip 1)
+          if ($words | length) < 2 { return null }
+          with-env {CARAPACE_SHELL: nushell} {
+            ${lib.getExe pkgs.carapace} $words.0 nushell ...$words | from json
+          }
+        }
+
+        # Append: assigning the list replaces the default ones (Tab completion...).
+        $env.config.keybindings ++= [
+          {
+            name: tmux_sessionizer
+            modifier: CONTROL
+            keycode: Char_s
+            mode: emacs
+            event: {
+              send: executehostcommand,
+              cmd: "${../../bin/tmux-sessionizer}"
+            }
+          }
+          {
+            name: tmux_sessionizer_home
+            modifier: CONTROL
+            keycode: Char_h
+            mode: emacs
+            event: {
+              send: executehostcommand,
+              cmd: "${../../bin/tmux-sessionizer} ${config.home.homeDirectory}"
+            }
+          }
+          {
+            name: tmux_sessionizer_tmp
+            modifier: CONTROL
+            keycode: Char_t
+            mode: emacs
+            event: {
+              send: executehostcommand,
+              cmd: "${../../bin/tmux-sessionizer} /tmp"
+            }
+          }
+          {
+            name: tmux_sessionizer_todo
+            modifier: CONTROL
+            keycode: Char_g
+            mode: emacs
+            event: {
+              send: executehostcommand,
+              cmd: "${../../bin/tmux-sessionizer} ${config.home.homeDirectory}/todo.md"
+            }
+          }
+        ]
       '';
   };
 }
