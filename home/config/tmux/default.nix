@@ -1,6 +1,11 @@
-{flakeLib, ...}: let
+{
+  flakeLib,
+  pkgs,
+  ...
+}: let
   c = flakeLib.colors;
   reset = "#[fg=${c.status.fg},bg=${c.status.bg},nobold,noitalics,nounderscore,nodim]";
+  claude-usage = "${pkgs.nushell}/bin/nu ${./claude-usage.nu}";
 in {
   programs.tmux = {
     enable = true;
@@ -90,7 +95,6 @@ in {
 
         # Statusbar.
         set -g status-left-length 64
-        set -g status-right-length 64
 
         set -g mode-style "fg=${c.fg},bg=${c.ui.selection}"
 
@@ -109,7 +113,9 @@ in {
         set -g status-left "${reset}#[fg=${c.lavender},bold]#S  "
         set -g window-status-current-format "${reset}#[fg=${c.white},bold]#I #W  "
         set -g window-status-format "${reset}#I #W  "
-        set -g status-right "${reset}%Y-%m-%d   %H:%M"
+        set -g status-interval 30
+        set -g status-right-length 96
+        set -g status-right "${reset}#(${claude-usage} 'fg=${c.status.fg}' 'fg=${c.yellow}' 'fg=${c.red}')${reset}   %Y-%m-%d   %H:%M"
       '';
   };
 }
