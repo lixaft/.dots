@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
 # Open, or switch to, a tmux session for a directory or a file.
 #
-# Without argument, pick a repository from a fuzzy list. Project directories
-# (under ~/dev and ~/.dots) get code, shell and ai windows; anything else gets
-# a single window, with the editor for a file.
+# Without argument, pick a repository with fzf. Project directories (under
+# ~/dev and ~/.dots) get code, shell and ai windows; anything else gets a
+# single window, with the editor for a file.
 
 const ROOTS = ["~" "~/dev" "~/dev/stim"]
 const MARKERS = [".git" "HEAD" ".jj"]
@@ -28,30 +28,12 @@ def is-project [dir: string]: nothing -> bool {
   ($dir | str starts-with $"($home)/dev/") or $dir == ($home | path join .dots)
 }
 
-# Style `input list` like fzf, with the flake theme written by home/xdg.nix.
-# Scripts don't load the nushell config, so its color_config isn't there.
-def --env load-theme [] {
-  let config_home = $env.XDG_CONFIG_HOME? | default ($env.HOME | path join .config)
-  # Without the file (not switched yet), still use foreground matches: nushell's
-  # default is a red background.
-  let fallback = {red: red, lavender: purple, syntax: {comment: dark_gray}, ui: {separator: dark_gray}}
-  let c = try { open ($config_home | path join flake/colors.json) } catch { $fallback }
-  $env.config.color_config = ($env.config.color_config | merge {
-    search_result: {fg: $c.red}
-    hints: {fg: $c.syntax.comment}
-    separator: {fg: $c.ui.separator}
-    row_index: {fg: $c.lavender}
-    header: {fg: $c.red}
-  })
-}
-
 def main [target?: string] {
   let editor = $env.EDITOR? | default "vi"
 
   # Work out the directory, session name and file to edit (if any).
   let session = if $target == null {
-    load-theme
-    let dir = repos | input list --fuzzy
+    let dir = try { repos | str join "\n" | fzf | str trim } catch { exit 1 }
     if ($dir | is-empty) { exit 1 }
     {dir: $dir, name: (session-name $dir), file: null}
   } else {
