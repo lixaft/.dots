@@ -33,30 +33,34 @@
     };
   };
 
-  fileSystems = let
-    stim_mount = name: {
-      device = "//fileshare.stimstudio.local/${name}$";
-      fsType = "cifs";
-      options = ["credentials=/root/.cifs" "x-systemd.automount" "noauto" "uid=1000"];
-    };
-  in {
-    "/c" = {
+  fileSystems = {
+    "/mnt/c" = {
       device = "C:";
       fsType = "drvfs";
     };
-    "/y" = {
+    "/mnt/y" = {
       device = "Y:";
       fsType = "drvfs";
     };
-    "/n" = {
+    "/mnt/n" = {
       device = "N:";
       fsType = "drvfs";
     };
-    "/o" = {
+    "/mnt/o" = {
       device = "O:";
       fsType = "drvfs";
     };
   };
+
+  systemd.tmpfiles.rules = [
+    "L+ /c - - - - /mnt/c"
+    "L+ /y - - - - /mnt/y"
+    "L+ /n - - - - /mnt/n"
+    "L+ /o - - - - /mnt/o"
+    "L+ /job - - - - /mnt/y"
+    "L+ /share - - - - /mnt/n"
+    "L+ /tech - - - - /mnt/o"
+  ];
 
   users.users.${flakeConfig.user}.extraGroups = [
     "docker"
