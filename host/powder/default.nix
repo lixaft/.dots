@@ -38,15 +38,15 @@
       device = "C:";
       fsType = "drvfs";
     };
-    "/mnt/y" = {
+    "/mnt/job" = {
       device = "Y:";
       fsType = "drvfs";
     };
-    "/mnt/n" = {
+    "/mnt/share" = {
       device = "N:";
       fsType = "drvfs";
     };
-    "/mnt/o" = {
+    "/mnt/tech" = {
       device = "O:";
       fsType = "drvfs";
     };
@@ -54,12 +54,15 @@
 
   systemd.tmpfiles.rules = [
     "L+ /c - - - - /mnt/c"
-    "L+ /y - - - - /mnt/y"
-    "L+ /n - - - - /mnt/n"
-    "L+ /o - - - - /mnt/o"
-    "L+ /job - - - - /mnt/y"
-    "L+ /share - - - - /mnt/n"
-    "L+ /tech - - - - /mnt/o"
+    "L+ /y - - - - /mnt/job"
+    "L+ /n - - - - /mnt/share"
+    "L+ /o - - - - /mnt/tech"
+    "L+ /job - - - - /mnt/job"
+    "L+ /share - - - - /mnt/share"
+    "L+ /tech - - - - /mnt/tech"
+    "L+ /mnt/y - - - - /mnt/job"
+    "L+ /mnt/n - - - - /mnt/share"
+    "L+ /mnt/o - - - - /mnt/tech"
   ];
 
   users.users.${flakeConfig.user}.extraGroups = [
