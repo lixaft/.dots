@@ -19,6 +19,7 @@ conform.setup({
     nix = { "alejandra" },
     odin = { "odinfmt" },
     python = { "ruff_organize_imports", "ruff_format" },
+    rust = { "rustfmt" },
     scss = { "prettier" },
     sh = { "shfmt" },
     typescript = { "prettier" },

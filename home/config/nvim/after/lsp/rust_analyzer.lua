@@ -6,10 +6,16 @@ return {
   root_markers = {
     ".git",
     "Cargo.toml",
-
   },
   filetypes = {
     "rust",
   },
   capabilities = cmp.get_lsp_capabilities(),
+  settings = {
+    ["rust-analyzer"] = {
+      check = {
+        command = "clippy",
+      },
+    },
+  },
 }
